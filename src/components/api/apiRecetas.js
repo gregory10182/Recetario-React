@@ -1,33 +1,20 @@
 import axios from "axios";
 const baseUrl = `${process.env.REACT_APP_API_URL}/receta/`;
 
-const getAll = () => {
-  const request = axios.get(baseUrl);
-  return request.then((response) => response.data).catch((err) => alert(err));
-};
+// Los errores se propagan para que cada vista muestre qué pasó y cómo seguir.
+const getAll = () => axios.get(baseUrl).then((response) => response.data);
 
-const getRecipeDetails = (id) => {
-  const request = axios.get(baseUrl + id);
-  return request
-    .then((response) => response.data)
-    .then((data) => {
-      data.CantidadTotal = JSON.parse(data.CantidadTotal);
-      data.ingredientes = JSON.parse(data.ingredientes);
-      data.pasos = JSON.parse(data.pasos);
-      return data;
-    })
-    .catch((err) => alert(err));
-};
+const getRecipeDetails = (id) =>
+  axios.get(baseUrl + id).then(({ data }) => ({
+    ...data,
+    CantidadTotal: JSON.parse(data.CantidadTotal),
+    ingredientes: JSON.parse(data.ingredientes),
+    pasos: JSON.parse(data.pasos),
+  }));
 
-const createRecipe = (recipe) => {
-  const request = axios.post(baseUrl, recipe);
-  return request.then((response) => response).catch((err) => alert(err));
-};
+const createRecipe = (recipe) => axios.post(baseUrl, recipe);
 
-const updateRecipe = (id, recipe) => {
-  const request = axios.put(`${baseUrl}${id}`, recipe);
-  return request.then((response) => response).catch((err) => alert(err));
-};
+const updateRecipe = (id, recipe) => axios.put(`${baseUrl}${id}`, recipe);
 
 const apiReceta = { getAll, getRecipeDetails, createRecipe, updateRecipe };
 
