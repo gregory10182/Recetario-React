@@ -1,187 +1,174 @@
-import React from "react";
-import { useState, useEffect } from "react";
-import { useParams } from "react-router-dom";
-import apiReceta from "../components/api/apiRecetas";
-import NavButtons from "../components/navButtons";
-import { Link } from "react-router-dom";
+import { useState } from "react";
+import {
+  Link,
+  useLocation,
+  useParams,
+  useSearchParams,
+} from "react-router-dom";
+import Aviso from "../components/Aviso";
+import Bol, { colorDe } from "../components/Bol";
+import Cantidad from "../components/Cantidad";
+import Encabezado from "../components/Encabezado";
+import Espera from "../components/Espera";
+import Icono from "../components/Icono";
+import Plato from "../components/Plato";
+import useReceta from "../components/useReceta";
+import { mostrarIngrediente } from "../utils/cantidades";
+import { leerTiempos, tiempoCorto } from "../utils/lectura";
 
-const DetalleReceta = () => {
-  let { id } = useParams();
+const contar = (n, singular, plural) => `${n} ${n === 1 ? singular : plural}`;
 
-  const [Nombre, setNombre] = useState();
-  const [CantidadTotal, setCantidadTotal] = useState([]);
-  const [ingredientes, setingredientes] = useState([]);
-  const [pasos, setpasos] = useState([]);
-  const [cantidadMod, setcantidadMod] = useState(0);
-  const [check, setCheck] = useState(false);
-  const [unitMode, toggleUnitMode] = useState(false);
-  const [unidades, setUnidades] = useState(1);
-  const [cantidadU, setCantidadU] = useState();
+// El título ocupa todo lo que puede sin que se corte su palabra más larga.
+const letrasDe = (nombre) =>
+  Math.max(5, nombre.length / 3, ...nombre.split(/\s+/).map((x) => x.length));
 
-  useEffect(() => {
-    apiReceta.getRecipeDetails(id).then((res) => {
-      setNombre(res.Nombre_receta);
-      setCantidadTotal(res.CantidadTotal);
-      setingredientes(res.ingredientes);
-      setpasos(res.pasos);
+const Detalle = ({ id, receta }) => {
+  const { state } = useLocation();
+  const [parametros, setParametros] = useSearchParams();
+  const [marcados, setMarcados] = useState({});
+
+  const [cantidad, unidad] = receta.CantidadTotal || [];
+  const base = parseFloat(cantidad) || 0;
+  const pedido = parseFloat(parametros.get("total"));
+  const total = pedido > 0 && base > 0 ? pedido : base;
+  const factor = base > 0 ? total / base : 1;
+
+  // La cantidad va en la dirección: sobrevive a recargar y pasa al modo cocina.
+  const cambiarTotal = (nuevo) =>
+    setParametros(Math.abs(nuevo - base) < 0.001 ? {} : { total: nuevo }, {
+      replace: true,
+      state,
     });
-  }, [id]);
 
-  useEffect(() => {
-    if (cantidadU !== 0) {
-      setcantidadMod((unidades * cantidadU).toFixed());
-    }
-  }, [unidades, cantidadU]);
-
-  const ModificarTotal = () => {
-    if (cantidadMod > 0) {
-      let escala = cantidadMod / CantidadTotal[0];
-      let ingredientesMod = ingredientes.map((ingrediente) => {
-        ingrediente.Cantidad[0] = parseFloat(ingrediente.Cantidad[0]) * escala;
-        ingrediente.Texto =
-          parseFloat(ingrediente.Cantidad[0]).toFixed() +
-          " " +
-          ingrediente.Cantidad[1] +
-          " de " +
-          ingrediente.Nombre;
-        return ingrediente;
-      });
-      setingredientes(ingredientesMod);
-      setCantidadTotal([cantidadMod]);
-    } else {
-      alert("Hay algun Campo Vacio");
-    }
-  };
+  const cocinar = `/cocinar/${id}${factor === 1 ? "" : `?total=${total}`}`;
+  const conPaso = (paso) => `${cocinar}${factor === 1 ? "?" : "&"}paso=${paso}`;
 
   return (
-    <div className="Container">
-      <h1>{Nombre}</h1>
-
-      <div className="datos">
-        <div className="ingredientes">
-          <h2>Ingredientes</h2>
-          {ingredientes &&
-            ingredientes.map((ingrediente, i) => (
-              <p key={i}>{ingrediente.Texto}</p>
-            ))}
+    <div className="vista vista--receta">
+      <div className="cartel">
+        <Encabezado>
+          <Link to={`/editarReceta/${id}`} className="boton boton--blanco">
+            Editar
+          </Link>
+          <Link to="/" className="boton boton--blanco solo-ancho">
+            Todas las recetas
+          </Link>
+        </Encabezado>
+        <div className="cartel__texto">
+          {state?.guardada && (
+            <Aviso tipo="exito">Se guardaron los cambios.</Aviso>
+          )}
+          <h1 style={{ "--letras": letrasDe(receta.Nombre_receta) }}>
+            {receta.Nombre_receta}
+          </h1>
+          <p>
+            {contar(receta.ingredientes.length, "ingrediente", "ingredientes")},{" "}
+            {contar(receta.pasos.length, "paso", "pasos")}
+          </p>
+          {receta.pasos.length > 0 && (
+            <Link to={cocinar} className="boton boton--grande boton--azul">
+              Empezar a cocinar
+              <Icono nombre="siguiente" />
+            </Link>
+          )}
         </div>
-
-        <div className="pasos">
-          <h2>Pasos</h2>
-          {pasos &&
-            pasos.map((paso, i) => <p key={i}>{i + 1 + ". " + paso}</p>)}
-        </div>
+        <Plato
+          img={receta.img}
+          alt={receta.Nombre_receta}
+          className="cartel__plato"
+        />
       </div>
 
-      {check && (
-        <div className="CantidadTotal">
-          <h3 className="TituloModal">Modificar</h3>
-          <div className="ContainerOpciones">
-            <button
-              className={`OpcionesAjuste ${!unitMode && "Seleccionada"}`}
-              onClick={() => toggleUnitMode(false)}
-            >
-              Cantidad Total
-            </button>
-            <button
-              className={`OpcionesAjuste ${unitMode && "Seleccionada"}`}
-              onClick={() => toggleUnitMode(true)}
-            >
-              Unidades
-            </button>
-          </div>
-          {!unitMode ? (
-            <>
-              <label className="LabelMod" htmlFor="CantidadTotal">
-                Cantidad Total:{" "}
-              </label>
-              <input
-                key={"CantidadTotal"}
-                id="CantidadTotal"
-                type="number"
-                defaultValue={CantidadTotal && CantidadTotal[0]}
-                required
-                onChange={(e) => {
-                  setcantidadMod(e.target.value);
-                }}
-              />
-            </>
-          ) : (
-            <>
-              <label className="LabelMod" htmlFor="Unidades">
-                Unidades:{" "}
-              </label>
-              <input
-                key={"unidades"}
-                id="Unidades"
-                type="number"
-                defaultValue={unidades ? unidades : 1}
-                onChange={(e) => {
-                  setUnidades(e.target.value);
-                }}
-              />
-              <label className="LabelMod" htmlFor="CantidadU">
-                Cantidad c/u:{" "}
-              </label>
-              <input
-                key={"Cantidad"}
-                id="CantidadU"
-                type="number"
-                defaultValue={cantidadU && cantidadU}
-                onChange={(e) => {
-                  setCantidadU(e.target.value);
-                }}
-              />
-            </>
-          )}
-
-          <button
-            onClick={() => {
-              ModificarTotal();
-            }}
-          >
-            Ajustar
-          </button>
-        </div>
-      )}
-
-      <NavButtons>
-        <button
-          className="Button Balanza"
-          onClick={() => {
-            setCheck(!check);
-          }}
-        >
-          <img
-            src="https://cdn-icons-png.flaticon.com/512/3833/3833784.png"
-            alt=""
+      <main>
+        {base > 0 && (
+          <Cantidad
+            base={base}
+            unidad={unidad}
+            total={total}
+            onCambiar={cambiarTotal}
           />
-        </button>
+        )}
 
-        <Link to={`/editarReceta/${id}`}>
-          <button className="Button">
-            <svg
-              xmlns="http://www.w3.org/2000/svg"
-              className="icon icon-tabler icon-tabler-edit"
-              width="24"
-              height="24"
-              viewBox="0 0 24 24"
-              strokeWidth="2"
-              stroke="currentColor"
-              fill="none"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            >
-              <path stroke="none" d="M0 0h24v24H0z" fill="none" />
-              <path d="M7 7h-1a2 2 0 0 0 -2 2v9a2 2 0 0 0 2 2h9a2 2 0 0 0 2 -2v-1" />
-              <path d="M20.385 6.585a2.1 2.1 0 0 0 -2.97 -2.97l-8.415 8.385v3h3l8.385 -8.415z" />
-              <path d="M16 5l3 3" />
-            </svg>
-          </button>
-        </Link>
-      </NavButtons>
+        {receta.ingredientes.length > 0 && (
+          <section className="mezcla" aria-labelledby="titulo-ingredientes">
+            <Bol ingredientes={receta.ingredientes} llenado={factor} />
+            <div>
+              <h2 id="titulo-ingredientes">Ingredientes</h2>
+              <ul className="ingredientes">
+                {receta.ingredientes.map((ingrediente, i) => {
+                  const { cantidad, nombre } = mostrarIngrediente(
+                    ingrediente,
+                    factor
+                  );
+                  return (
+                    <li key={i}>
+                      <label>
+                        <input
+                          type="checkbox"
+                          style={{ "--color": colorDe(i) }}
+                          checked={Boolean(marcados[i])}
+                          onChange={(e) =>
+                            setMarcados({ ...marcados, [i]: e.target.checked })
+                          }
+                        />
+                        <span className="ingredientes__nombre">{nombre}</span>
+                        <span
+                          className={`ingredientes__cantidad${
+                            cantidad.length > 9 ? " larga" : ""
+                          }`}
+                        >
+                          {cantidad}
+                        </span>
+                      </label>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          </section>
+        )}
+
+        {receta.pasos.length > 0 && (
+          <section className="pasos" aria-labelledby="titulo-pasos">
+            <h2 id="titulo-pasos">Pasos</h2>
+            <ol>
+              {receta.pasos.map((paso, i) => {
+                const tiempos = leerTiempos(paso);
+                return (
+                  <li key={i}>
+                    <span className="pasos__numero" aria-hidden="true">
+                      {i + 1}
+                    </span>
+                    <div>
+                      <p>{paso}</p>
+                      {tiempos.length > 0 && (
+                        <Link
+                          to={conPaso(i + 1)}
+                          className="boton boton--blanco"
+                        >
+                          <Icono nombre="reloj" />
+                          <span className="solo-lectores">Temporizador: </span>
+                          {tiempos.map(tiempoCorto).join(" + ")}
+                        </Link>
+                      )}
+                    </div>
+                  </li>
+                );
+              })}
+            </ol>
+          </section>
+        )}
+      </main>
     </div>
   );
+};
+
+const DetalleReceta = () => {
+  const { id } = useParams();
+  const { receta, error, cargar } = useReceta(id);
+
+  if (!receta) return <Espera error={error} onReintentar={cargar} />;
+  return <Detalle key={id} id={id} receta={receta} />;
 };
 
 export default DetalleReceta;

@@ -1,25 +1,40 @@
-import "./App.css";
+import { useEffect } from "react";
+import { Link, Navigate, Route, Routes, useLocation } from "react-router-dom";
+import Cocinar from "./views/cocinar";
 import CrearReceta from "./views/crearReceta";
-import Recetas from "./views/recetas";
 import DetalleReceta from "./views/detalleReceta";
-import { Route, Routes } from "react-router-dom";
+import Recetas from "./views/recetas";
+import Encabezado from "./components/Encabezado";
+
+const NoExiste = () => (
+  <div className="vista vista--inicio">
+    <Encabezado />
+    <main className="espera">
+      <h1>Esta página no existe</h1>
+      <Link to="/" className="boton boton--mantequilla">
+        Ver las recetas
+      </Link>
+    </main>
+  </div>
+);
 
 function App() {
+  const { pathname } = useLocation();
+
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [pathname]);
+
   return (
-    <div className="App">
-      <div className="logo">
-        <img
-          src="https://res.cloudinary.com/dmf4n14wf/image/upload/v1685211676/Iconos%20y%20logos/Logo_recetario_sezb1h.png"
-          alt=""
-        />
-      </div>
-      <Routes>
-        <Route path="/" element={<CrearReceta />} />
-        <Route path="/ver" element={<Recetas />} />
-        <Route path="/detalleReceta/:id" element={<DetalleReceta />} />
-        <Route path="/editarReceta/:id" element={<CrearReceta />} />
-      </Routes>
-    </div>
+    <Routes>
+      <Route path="/" element={<Recetas />} />
+      <Route path="/ver" element={<Navigate to="/" replace />} />
+      <Route path="/crear" element={<CrearReceta />} />
+      <Route path="/editarReceta/:id" element={<CrearReceta />} />
+      <Route path="/detalleReceta/:id" element={<DetalleReceta />} />
+      <Route path="/cocinar/:id" element={<Cocinar />} />
+      <Route path="*" element={<NoExiste />} />
+    </Routes>
   );
 }
 
